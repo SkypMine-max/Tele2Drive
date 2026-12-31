@@ -53,9 +53,29 @@ from [my.telegram.org](https://my.telegram.org) (*API development tools*) — se
 Requirements: Windows 10 or 11 (64-bit) and a Telegram account. If Windows shows "Windows protected
 your PC", click **More info › Run anyway** (the program has no paid code-signing certificate).
 
-macOS on Apple Silicon can mount the same drive as a Finder folder. Build it with `npm run dist:mac` after placing the macOS rclone binary at `vendor/rclone`. The Mac build is unsigned: on first open, allow it once in System Settings › Privacy & Security. macFUSE is not required.
+On macOS the same drive appears as a Finder folder; see [Install on macOS](#install-on-macos).
 
 Linux can mount the same drive as a folder, usually `~/Tele2Drive`. Build it with `npm run dist:linux` after placing the Linux rclone binary at `vendor/rclone`. FUSE must be available (`fuse3` on current Mint and Ubuntu).
+
+## Install on macOS
+
+There is no ready-made Mac download: you build the app on your own Mac (Apple Silicon or Intel). macFUSE is not needed.
+
+1. Install [Node.js LTS](https://nodejs.org).
+2. Unzip the source (or clone the repository), then run in Terminal, using your folder's path:
+   ```bash
+   cd ~/Downloads/Tele2Drive-main
+   bash build-mac.command
+   ```
+   The script installs the dependencies, downloads rclone, checks its checksum and builds the app.
+3. When the `dist` folder opens, open the `.dmg` and drag **Tele2Drive** into **Applications**. When updating, quit the old app first and choose **Replace**.
+4. Open Tele2Drive. The app is unsigned, so if macOS blocks it, go to **System Settings › Privacy & Security** and click **Open Anyway**.
+5. Unless your build includes a key, paste your own `api_id` and `api_hash` from [my.telegram.org](https://my.telegram.org) (see [Telegram app key](#telegram-app-key-api_id--api_hash)).
+6. Sign in with the QR code or your phone number. The drive is the `~/Tele2Drive` folder; click **Open in Finder**.
+
+**Deleting files:** in this build, deleting from the drive does not delete the file's messages from Telegram. Delete them in Telegram to remove them for good.
+
+**Troubleshooting:** the log is at `~/Library/Application Support/Tele2Drive/dados/registro.log`.
 
 ## Features
 
