@@ -5,7 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { Engine } = require('./src/engine');
 const { validarChave } = require('./src/telegram');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const mac = process.platform === 'darwin';
 const linux = process.platform === 'linux';
 const pasta = mac || linux;
@@ -121,6 +121,18 @@ function registrarPastaCache(cfg) {
 }
 
 let win = null;
+
+// macOS: this process serves the mounted folder, so open it from a separate process to avoid
+// blocking on our own volume. Errors are reported instead of being silently ignored.
+function abrirPasta(dir) {
+  if (process.platform !== 'darwin') return shell.openPath(dir);
+  return new Promise((resolve, reject) => {
+    execFile('/usr/bin/open', [dir], { timeout: 30000 }, (err, _o, stderr) => {
+      if (!err) return resolve('');
+      reject(new Error(`Could not open ${dir} in Finder: ${String(stderr || err.message).trim()}`));
+    });
+  });
+}
 let tray = null;
 let engine = null;
 let quitting = false;
@@ -174,7 +186,7 @@ function updateTray(state) {
   tray.setToolTip(m ? (pasta ? `Tele2Drive — ${m.path || m.letter}` : `Tele2Drive — drive ${m.letter}: mounted`) : 'Tele2Drive');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Tele2Drive', click: () => { win.show(); win.focus(); } },
-    m ? { label: pasta ? 'Open Tele2Drive folder' : `Open drive ${m.letter}:`, click: () => shell.openPath(pasta ? (m.path || m.letter) : `${m.letter}:\\`) } : { label: 'Mount drive', enabled: state && state.status === 'conectado', click: () => doMount().catch(() => {}) },
+    m ? { label: pasta ? 'Open Tele2Drive folder' : `Open drive ${m.letter}:`, click: () => Promise.resolve(abrirPasta(pasta ? (m.path || m.letter) : `${m.letter}:\\`)).catch((e) => { engine.log(e.message); send('erro', e.message); }) } : { label: 'Mount drive', enabled: state && state.status === 'conectado', click: () => doMount().catch(() => {}) },
     m ? { label: 'Unmount', click: () => engine.unmount() } : { type: 'separator' },
     { type: 'separator' },
     { label: 'Quit', click: () => quitApp() },
@@ -253,7 +265,7 @@ async function autoMount() {
 async function quitApp() {
   const busy = engine && engine.server && [...engine.server.active.values()].some((a) => a.type === 'enviando' || a.type === 'recebendo');
   if (busy) {
-    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Wait', 'Quit anyway'], defaultId: 0, cancelId: 0, title: 'Upload in progress', message: 'Files are being sent to Telegram right now. If you quit, those copies are interrupted and Windows will warn that they did not finish: just copy them again later.' });
+    const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Wait', 'Quit anyway'], defaultId: 0, cancelId: 0, title: 'Upload in progress', message: 'Files are being sent to Telegram right now. If you quit, those copies are interrupted and will not finish: just copy them again later.' });
     if (r.response === 0) return;
   }
   quitting = true;
@@ -288,6 +300,8 @@ app.whenReady().then(async () => {
   engine.refreshLetters();
 });
 
+// macOS: closing the window only hides it, so clicking the Dock icon must bring it back.
+app.on('activate', () => { if (win) { win.show(); win.focus(); } });
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
 app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); quitApp(); } });
 
@@ -331,9 +345,9 @@ ipcMain.handle('instalarWinfsp', wrap(async () => {
   if (engine.mounter.letter && engine.mounter.mode !== 'rclone') { const L = engine.mounter.letter; await engine.unmount(); await doMount(L); }
   return true;
 }));
-ipcMain.handle('abrirUnidade', wrap(() => {
-  if (!engine.mounter.letter) return;
-  shell.openPath(pasta ? (engine.mounter.mountPoint || engine.mounter.letter) : `${engine.mounter.letter}:\\`);
+ipcMain.handle('abrirUnidade', wrap(async () => {
+  if (!engine.mounter.letter) await doMount();
+  await abrirPasta(pasta ? (engine.mounter.mountPoint || engine.mounter.letter) : `${engine.mounter.letter}:\\`);
 }));
 ipcMain.handle('letras', wrap(() => engine.refreshLetters()));
 ipcMain.handle('backup', wrap(() => engine.backupNow()));

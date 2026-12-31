@@ -205,7 +205,7 @@ $('btMontar').onclick = async () => {
   toast('Mounting the drive...');
   if (await chamar($('btMontar'), 'montar', sPlatformPasta() ? undefined : $('letra').value)) toast(sPlatformPasta() ? 'Mounted! Open the Tele2Drive folder.' : 'Drive mounted! Open File Explorer.');
 };
-$('btAbrir').onclick = () => api.abrirUnidade();
+$('btAbrir').onclick = () => chamar($('btAbrir'), 'abrirUnidade');
 $('btOutraConta').onclick = () => { qrPedido = false; api.pararReconexao(); };
 $('btWinfsp').onclick = async () => { toast('Installing WinFsp... confirm the Windows prompt.'); if (await chamar($('btWinfsp'), 'instalarWinfsp')) toast('WinFsp installed! The drive now accepts files of any size.'); };
 $('btDesmontar').onclick = () => chamar($('btDesmontar'), 'desmontar');
